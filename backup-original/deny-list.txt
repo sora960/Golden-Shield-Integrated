@@ -1,0 +1,246 @@
+<?php
+require_once 'config/database.php';
+require_once 'includes/auth-check.php';
+require_once 'includes/pihole-api.php';
+
+$message = '';
+$error = '';
+
+// --- 1. HANDLE DOMAIN REMOVAL (Original Logic) ---
+if (isset($_GET['remove'])) {
+    $domain = urldecode($_GET['remove']);
+    $result = removeFromDenyList($domain);
+    
+    if ($result['success']) {
+        $stmt = $pdo->prepare("DELETE FROM domains WHERE domain_name = ?");
+        $stmt->execute([$domain]);
+
+        $message = "Domain removed from deny list and database successfully";
+        
+        $stmt = $pdo->prepare("INSERT INTO activity_logs (user_id, action, details) VALUES (?, ?, ?)");
+        $stmt->execute([$user['id'], 'remove_domain', "Removed domain: " . $domain]);
+        
+        header("Location: deny-list.php?message=" . urlencode($message));
+        exit();
+    } else {
+        $error = "Failed to remove domain: " . $result['message'];
+    }
+}
+
+// --- 2. HANDLE KEYWORD ADDITION (New Logic) ---
+if (isset($_POST['add_keyword'])) {
+    $keyword = trim($_POST['new_keyword']);
+    if (!empty($keyword)) {
+        $stmt = $pdo->prepare("INSERT INTO keyword_blocks (keyword, created_at) VALUES (?, NOW())");
+        $stmt->execute([$keyword]);
+        
+        $stmt = $pdo->prepare("INSERT INTO activity_logs (user_id, action, details) VALUES (?, ?, ?)");
+        $stmt->execute([$user['id'], 'add_keyword', "Added keyword: " . $keyword]);
+
+        header("Location: deny-list.php?message=" . urlencode("Keyword '$keyword' added to Shield"));
+        exit();
+    }
+}
+
+// --- 3. HANDLE KEYWORD REMOVAL (New Logic) ---
+if (isset($_GET['remove_keyword'])) {
+    $id = intval($_GET['remove_keyword']);
+    $stmt = $pdo->prepare("DELETE FROM keyword_blocks WHERE id = ?");
+    $stmt->execute([$id]);
+    
+    header("Location: deny-list.php?message=" . urlencode("Keyword removed from Shield"));
+    exit();
+}
+
+// --- 4. FETCH ALL DATA ---
+$stmt = $pdo->query("SELECT * FROM keyword_blocks ORDER BY created_at DESC");
+$keywordList = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+if (isset($_GET['message'])) {
+    $message = urldecode($_GET['message']);
+}
+
+$result = getDenyList();
+$denyList = ($result['success']) ? $result['data'] : [];
+
+// Log viewing activity
+$stmt = $pdo->prepare("INSERT INTO activity_logs (user_id, action, details) VALUES (?, ?, ?)");
+$stmt->execute([$user['id'], 'view_denylist', "Viewed Master Block List"]);
+
+// Sort the deny list alphabetically
+usort($denyList, function($a, $b) {
+    $aDomain = is_array($a) ? ($a['domain'] ?? $a['name'] ?? $a['address'] ?? '') : $a;
+    $bDomain = is_array($b) ? ($b['domain'] ?? $b['name'] ?? $b['address'] ?? '') : $b;
+    return strcasecmp($aDomain, $bDomain);
+});
+?>
+
+<?php include 'includes/header.php'; ?>
+
+<div class="container-fluid py-4">
+    <div class="row">
+        <div class="col-12">
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <h1 class="h2"><i class="fas fa-ban me-2 text-purple"></i>Master Block List</h1>
+                <div>
+                    <a href="deny-list.php?refresh=true" class="btn btn-outline-primary me-2">
+                        <i class="fas fa-sync-alt me-1"></i> Refresh
+                    </a>
+                    <a href="add-domain.php" class="btn btn-primary">
+                        <i class="fas fa-plus me-1"></i> Add Domain
+                    </a>
+                </div>
+            </div>
+            
+            <?php if ($message): ?>
+                <div class="alert alert-success"><?php echo $message; ?></div>
+            <?php endif; ?>
+            
+            <?php if ($error): ?>
+                <div class="alert alert-danger"><?php echo $error; ?></div>
+            <?php endif; ?>
+            
+            <div class="card mb-5 shadow-sm">
+                <div class="card-header">
+                    <h5 class="card-title"><i class="fas fa-list me-2 text-purple"></i>Blocked Domains (Network Level)</h5>
+                    <p class="card-subtitle text-muted">Total: <?php echo count($denyList); ?> domains</p>
+                    <div class="d-flex mt-3">
+                        <input type="text" id="searchInput" class="form-control" placeholder="Search domains...">
+                        <button class="btn btn-outline-secondary ms-2" onclick="clearSearch()">
+                            <i class="fas fa-times"></i>
+                        </button>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <?php if (!empty($denyList)): ?>
+                        <div class="table-responsive">
+                            <table class="table table-hover" id="denyListTable">
+                                <thead>
+                                    <tr>
+                                        <th>Domains</th>
+                                        <th>Type</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <?php foreach ($denyList as $item): 
+                                        if (is_array($item)) {
+                                            $domain = $item['domain'] ?? $item['name'] ?? $item['address'] ?? '';
+                                            $type = isset($item['regex']) && $item['regex'] ? 'Regex' : 'Exact';
+                                        } else {
+                                            $domain = $item;
+                                            $type = 'Unknown';
+                                        }
+                                        
+                                        $displayDomain = $domain;
+                                        if (strpos($domain, '(^|\.)') === 0 && substr($domain, -1) === '$') {
+                                            $displayDomain = str_replace('\.', '.', substr($domain, 5, -1));
+                                            $type = 'Regex';
+                                        }
+                                    ?>
+                                    <tr class="fade-in">
+                                        <td>
+                                            <div class="d-flex align-items-center">
+                                                <div class="avatar-sm bg-danger rounded-circle d-flex align-items-center justify-content-center me-2" style="width:32px; height:32px;">
+                                                    <i class="fas fa-ban text-white fa-xs"></i>
+                                                </div>
+                                                <?php echo htmlspecialchars($displayDomain); ?>
+                                            </div>
+                                        </td>
+                                        <td>
+                                            <span class="badge bg-<?php echo $type === 'Regex' ? 'info' : 'secondary'; ?>">
+                                                <?php echo $type; ?>
+                                            </span>
+                                        </td>
+                                        <td>
+                                            <a href="deny-list.php?remove=<?php echo urlencode($domain); ?>" 
+                                               class="btn btn-sm btn-danger" 
+                                               onclick="return confirm('Remove <?php echo htmlspecialchars($displayDomain); ?>?')">
+                                                <i class="fas fa-trash me-1"></i> Remove
+                                            </a>
+                                        </td>
+                                    </tr>
+                                    <?php endforeach; ?>
+                                </tbody>
+                            </table>
+                        </div>
+                    <?php else: ?>
+                        <div class="text-center py-5">
+                            <i class="fas fa-inbox fa-3x text-muted mb-3"></i>
+                            <h4 class="text-muted">No domains in deny list</h4>
+                        </div>
+                    <?php endif; ?>
+                </div>
+            </div>
+
+            <div class="card border-warning shadow-sm mb-4">
+                <div class="card-header bg-warning text-dark d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0"><i class="fas fa-shield-alt me-2"></i>Extension Keyword Shield</h5>
+                    <span class="badge bg-dark">Active Keywords: <?php echo count($keywordList); ?></span>
+                </div>
+                <div class="card-body">
+                    <form action="deny-list.php" method="POST" class="row g-3 mb-4">
+                        <div class="col-md-9">
+                            <input type="text" name="new_keyword" class="form-control" placeholder="Enter keyword (e.g. gambling, scam)" required>
+                        </div>
+                        <div class="col-md-3">
+                            <button type="submit" name="add_keyword" class="btn btn-dark w-100">Add to Shield</button>
+                        </div>
+                    </form>
+
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Blocked Keyword</th>
+                                    <th>Date Added</th>
+                                    <th class="text-end">Action</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <?php foreach ($keywordList as $kw): ?>
+                                <tr>
+                                    <td><strong class="text-danger"><?php echo htmlspecialchars($kw['keyword']); ?></strong></td>
+                                    <td class="small text-muted"><?php echo $kw['created_at']; ?></td>
+                                    <td class="text-end">
+                                        <a href="deny-list.php?remove_keyword=<?php echo $kw['id']; ?>" class="btn btn-sm btn-outline-danger" onclick="return confirm('Allow this keyword?')">
+                                            <i class="fas fa-trash-alt"></i>
+                                        </a>
+                                    </td>
+                                </tr>
+                                <?php endforeach; ?>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+            
+        </div> </div> </div> <script>
+document.addEventListener('DOMContentLoaded', function() {
+    const searchInput = document.getElementById('searchInput');
+    if (searchInput) {
+        searchInput.addEventListener('keyup', function() {
+            const filter = this.value.toLowerCase();
+            const table = document.getElementById('denyListTable');
+            if (table) {
+                const rows = table.getElementsByTagName('tbody')[0].getElementsByTagName('tr');
+                for (let i = 0; i < rows.length; i++) {
+                    const domain = rows[i].getElementsByTagName('td')[0].textContent.toLowerCase();
+                    rows[i].style.display = domain.includes(filter) ? '' : 'none';
+                }
+            }
+        });
+    }
+});
+
+function clearSearch() {
+    document.getElementById('searchInput').value = '';
+    const table = document.getElementById('denyListTable');
+    if (table) {
+        const rows = table.getElementsByTagName('tr');
+        for (let i = 0; i < rows.length; i++) { rows[i].style.display = ''; }
+    }
+}
+</script>
+
+<?php include 'includes/footer.php'; ?>

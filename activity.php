@@ -92,6 +92,7 @@ $additions_today = $stmt->fetch(PDO::FETCH_ASSOC)['additions_today'];
                         <input type="text" id="activitySearch" class="form-control form-control-sm me-2" placeholder="Search activities...">
                         <select id="activityFilter" class="form-select form-select-sm">
                             <option value="">All Actions</option>
+                            <option value="shield_block">Shield Blocks</option> <option value="add_keyword">Add Keyword</option>
                             <option value="add_domain">Add Domain</option>
                             <option value="remove_domain">Delete Domain</option>
                             <option value="view">View Domain</option>

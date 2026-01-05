@@ -46,6 +46,11 @@
                         <a class="nav-link" href="deny-list.php"><i class="fas fa-ban me-1"></i> Blocked List</a>
                     </li>
                     <li class="nav-item">
+                        <a class="nav-link" href="keyword-shield.php">
+                            <i class="fas fa-shield-alt text-warning me-1"></i> Keyword Shield
+                        </a>
+                    </li>
+                    <li class="nav-item">
                         <a class="nav-link" href="admin_announcements.php"><i class="fas fa-flag me-1"></i> Announcements</a>
                     </li>
                     <?php endif; ?>
@@ -101,6 +106,12 @@
                             <a class="nav-link" href="deny-list.php">
                                 <i class="fas fa-shield-alt"></i>
                                 Blocked Domains
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" href="keyword-shield.php">
+                                <i class="fas fa-key text-warning"></i>
+                                Keyword Shield
                             </a>
                         </li>
                         <li class="nav-item">
