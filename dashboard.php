@@ -42,6 +42,7 @@ $status = ($piHoleStatus['success'] && isset($piHoleStatus['status'])) ? $piHole
 ?>
 
 <?php include 'includes/header.php'; ?>
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 
 <div class="container-fluid py-4">
     <div class="row">
@@ -169,6 +170,12 @@ $status = ($piHoleStatus['success'] && isset($piHoleStatus['status'])) ? $piHole
                             </a>
                         </div>
                         <div class="col-md-3 col-6 mb-3">
+                            <a href="whitelist.php" class="btn btn-action">
+                                <i class="fas fa-check-circle fa-2x mb-2"></i>
+                                <h6>Whitelist</h6>
+                            </a>
+                        </div>
+                        <div class="col-md-3 col-6 mb-3">
                             <a href="settings.php" class="btn btn-action">
                                 <i class="fas fa-cog fa-2x mb-2"></i>
                                 <h6>Settings</h6>
@@ -213,5 +220,45 @@ $status = ($piHoleStatus['success'] && isset($piHoleStatus['status'])) ? $piHole
     box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15);
 }
 </style>
+<script>
+// Logic to fulfill Feature 2: Admin Notification System
+let lastAlertId = 0; // To prevent duplicate popups
+
+function listenForShieldAlerts() {
+    fetch('check_new_alerts.php')
+        .then(response => response.json())
+        .then(data => {
+            if (data.new_alert) {
+                Swal.fire({
+                    title: '🚨 THREAT DETECTED',
+                    html: `<p><b>${data.category}</b></p><p><small>${data.url}</small></p>`,
+                    icon: 'warning',
+                    showCancelButton: true,
+                    confirmButtonText: '✅ Trust this Site',
+                    cancelButtonText: 'Dismiss',
+                    confirmButtonColor: '#10b981',
+                }).then((result) => {
+                    if (result.isConfirmed) {
+                        // Send the whitelist request
+                        const formData = new FormData();
+                        formData.append('url', data.url);
+                        
+                        fetch('whitelist_action.php', {
+                            method: 'POST',
+                            body: formData
+                        })
+                        .then(res => res.json())
+                        .then(resData => {
+                            Swal.fire('Whitelisted!', 'Site has been added to safe list.', 'success');
+                        });
+                    }
+                });
+            }
+        });
+}
+
+// Check for new threats every 5 seconds
+setInterval(listenForShieldAlerts, 5000);
+</script>
 
 <?php include 'includes/footer.php'; ?>

@@ -92,11 +92,10 @@ $additions_today = $stmt->fetch(PDO::FETCH_ASSOC)['additions_today'];
                         <input type="text" id="activitySearch" class="form-control form-control-sm me-2" placeholder="Search activities...">
                         <select id="activityFilter" class="form-select form-select-sm">
                             <option value="">All Actions</option>
-                            <option value="shield_block">Shield Blocks</option> <option value="add_keyword">Add Keyword</option>
-                            <option value="add_domain">Add Domain</option>
-                            <option value="remove_domain">Delete Domain</option>
-                            <option value="view">View Domain</option>
-                            <option value="add_user">Add User</option>
+                            <option value="Blocked">Shield Blocks</option> 
+                            <option value="Whitelisted">Whitelisting</option>
+                            <option value="Allowed">Bypassed/Allowed</option>
+                            <option value="Manual Block">Admin Manual Block</option>
                             <option value="login">User Login</option>
                             <option value="logout">User Signout</option>
                         </select>
@@ -126,15 +125,20 @@ $additions_today = $stmt->fetch(PDO::FETCH_ASSOC)['additions_today'];
                                     </td>
                                     <td>
                                         <span class="badge 
-                                            <?php 
-                                            if ($activity['action'] == 'add') echo 'bg-success';
-                                            elseif ($activity['action'] == 'delete') echo 'bg-danger';
-                                            elseif ($activity['action'] == 'update') echo 'bg-warning';
-                                            else echo 'bg-info';
-                                            ?>
-                                        ">
-                                            <?php echo htmlspecialchars($activity['action']); ?>
-                                        </span>
+                                        <?php 
+                                        switch($activity['action']) {
+                                            case 'Blocked': echo 'bg-danger'; break;
+                                            case 'Whitelisted': echo 'bg-success'; break;
+                                            case 'Allowed': echo 'bg-info'; break;
+                                            case 'login': echo 'bg-primary'; break;
+                                            case 'logout': echo 'bg-secondary'; break;
+                                            case 'delete': echo 'bg-dark'; break;
+                                            default: echo 'bg-secondary';
+                                        }
+                                        ?>
+                                    ">
+                                        <?php echo htmlspecialchars($activity['action']); ?>
+                                    </span>
                                     </td>
                                     <td><?php echo htmlspecialchars($activity['details'] ?? '-'); ?></td>
                                     <td><?php echo date('M j, Y g:i A', strtotime($activity['timestamp'])); ?></td>

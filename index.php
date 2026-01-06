@@ -45,6 +45,14 @@
         <p class="mt-2 text-yellow-100 text-xs sm:text-sm select-none">
           A Network-Based Rule Driven Website Filtering and Monitoring System for Senior Citizens
         </p>
+
+        <div class="mt-10">
+        <a href="install-hub.php" class="inline-flex items-center space-x-3 bg-yellow-400 hover:bg-yellow-500 text-gray-900 px-8 py-4 rounded-full font-bold text-lg shadow-2xl transition-all">
+            <i class="fas fa-puzzle-piece"></i>
+            <span>Get the Extension</span>
+        </a>
+       </div>
+        </div>
       </main>
       <div class="pb-8 flex justify-center">
         <i class="fas fa-chevron-down text-yellow-100 text-xl select-none"></i>

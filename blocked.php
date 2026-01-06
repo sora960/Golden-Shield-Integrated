@@ -1,12 +1,20 @@
 <?php 
-// 1. Load the core configurations first to prevent "Undefined constant" errors
-require_once 'config/database.php'; 
-// If your constants are in a different file (like config/config.php), add it here too:
-// require_once 'config/config.php'; 
+/**
+ * Golden Shield - Access Restricted Page
+ * This page is shown when the extension detects a violation.
+ */
 
+// 1. Define a dummy user to prevent "Undefined variable $user" errors in header.php
+$user = ['username' => 'Network User', 'role' => 'Guest'];
+
+// 2. Load configurations
+require_once 'config/database.php'; 
+
+// 3. Include Header
 include 'includes/header.php'; 
 ?>
 
+<body data-shield-ignore="true">
 <div class="container py-5">
     <div class="row justify-content-center">
         <div class="col-md-8 text-center">
@@ -15,7 +23,7 @@ include 'includes/header.php';
             </div>
 
             <h1 class="display-4 fw-bold text-dark">ACCESS RESTRICTED</h1>
-            <p class="lead text-muted mb-4">The <strong>Senior Guard</strong> system has blocked this connection to protect your network.</p>
+            <p class="lead text-muted mb-4">The <strong>Golden Shield</strong> system has blocked this connection to protect your network.</p>
 
             <div class="card shadow-sm border-0 bg-light mb-4">
                 <div class="card-body py-4">
@@ -34,10 +42,13 @@ include 'includes/header.php';
             </div>
 
             <div class="d-grid gap-2 d-sm-flex justify-content-sm-center">
-                <a href="index.php" class="btn btn-primary btn-lg px-4 gap-3">
-                    <i class="fas fa-home me-2"></i>Dashboard
-                </a>
-                <button onclick="window.history.back()" class="btn btn-outline-secondary btn-lg px-4">
+                <button onclick="recheckAccess()" class="btn btn-success btn-lg px-4 gap-3">
+                    <i class="fas fa-sync me-2"></i>I'm Whitelisted (Try Again)
+                </button>
+                <button onclick="requestAccess()" id="requestBtn" class="btn btn-link text-muted mt-2">
+                    Ask for permission
+                </button>
+                <button onclick="window.history.go(-2)" class="btn btn-outline-secondary btn-lg px-4">
                     Go Back
                 </button>
             </div>
@@ -61,4 +72,34 @@ include 'includes/header.php';
     }
 </style>
 
+<script>
+function recheckAccess() {
+    const urlParams = new URLSearchParams(window.location.search);
+    const targetDomain = urlParams.get('domain');
+
+    if (targetDomain) {
+        // Redirect back to original target
+        window.location.href = "https://" + targetDomain;
+    } else {
+        window.history.back();
+    }
+}
+
+function requestAccess() {
+    const params = new URLSearchParams(window.location.search);
+    const domain = params.get('domain');
+    const btn = document.getElementById('requestBtn');
+
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Sending...';
+    btn.disabled = true;
+
+    fetch('request_access.php?domain=' + encodeURIComponent(domain))
+    .then(() => {
+        btn.innerHTML = '<i class="fas fa-check"></i> Request Sent to Guardian';
+        btn.classList.replace('text-muted', 'text-success');
+    });
+}
+</script>
+
 <?php include 'includes/footer.php'; ?>
+</body>
